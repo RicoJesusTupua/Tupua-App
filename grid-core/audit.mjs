@@ -5,13 +5,15 @@ const ALLOWED_DETAIL_KEYS = new Set([
   "result_code"
 ]);
 
-// Audit details accept short machine-readable codes only, never free text.
+// Audit fields accept short machine-readable codes only, never free text.
+const isCode = (value) => typeof value === "string" && /^[a-z0-9][a-z0-9._:-]{0,63}$/i.test(value);
+
 function minimizeDetails(details) {
   if (!details || typeof details !== "object" || Array.isArray(details)) return {};
   const clean = {};
   for (const [key, value] of Object.entries(details)) {
     if (!ALLOWED_DETAIL_KEYS.has(key)) continue;
-    if (typeof value !== "string" || !/^[a-z0-9][a-z0-9._:-]{0,63}$/i.test(value)) continue;
+    if (!isCode(value)) continue;
     clean[key] = value;
   }
   return clean;
@@ -30,9 +32,12 @@ export function createAuditEvent({
   details = {},
   timestamp = new Date().toISOString()
 }) {
-  const required = [actorType, action, targetType, outcome, timestamp];
-  if (required.some((value) => typeof value !== "string" || value.trim() === "")) {
-    throw new TypeError("Audit event is missing a required string field");
+  const codeFields = [actorType, action, targetType, outcome];
+  if (codeFields.some((value) => !isCode(value))) {
+    throw new TypeError("Audit event contains a missing or invalid machine-code field");
+  }
+  if (typeof timestamp !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
+    throw new TypeError("Audit timestamp must be a valid UTC ISO timestamp");
   }
 
   return Object.freeze({
