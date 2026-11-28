@@ -23,9 +23,14 @@ test("roles receive only their declared permissions", () => {
   assert.equal(authorize({ id: "u2", role: "operator" }, "grid:config:write"), false);
 });
 
-test("high-impact actions require independent approval", () => {
+test("only explicitly recognized low-impact actions skip approval", () => {
   assert.equal(requiresHumanApproval("production.deploy"), true);
   assert.equal(requiresHumanApproval("grid.status.refresh"), false);
+  assert.equal(requiresHumanApproval("unknown.future.action"), true);
+  assert.equal(requiresHumanApproval(undefined), true);
+});
+
+test("high-impact approval requires trusted verification, scope, independence, and expiry", () => {
   const requester = { id: "person-a" };
   const base = {
     status: "approved",
@@ -34,36 +39,79 @@ test("high-impact actions require independent approval", () => {
     approver_id: "person-b",
     expires_at: 2000
   };
-  assert.equal(validateHumanApproval({ requester, approval: base, action: "production.deploy", target: "service-x", now: 1000 }).allowed, true);
-  assert.equal(validateHumanApproval({ requester, approval: { ...base, approver_id: "person-a" }, action: "production.deploy", target: "service-x", now: 1000 }).reason, "independent_human_approval_required");
-  assert.equal(validateHumanApproval({ requester, approval: base, action: "production.deploy", target: "other-service", now: 1000 }).reason, "approval_scope_mismatch");
-  assert.equal(validateHumanApproval({ requester, approval: { ...base, expires_at: 1000 }, action: "production.deploy", target: "service-x", now: 1000 }).reason, "approval_expired_or_invalid");
-  assert.equal(validateHumanApproval({ requester, approval: null, action: "data.delete", target: "records" }).allowed, false);
+  const args = { requester, approval: base, action: "production.deploy", target: "service-x", now: 1000 };
+
+  assert.equal(validateHumanApproval(args).reason, "approval_not_verified_by_trusted_service");
+  assert.equal(validateHumanApproval({ ...args, approvalVerified: true }).allowed, true);
+  assert.equal(validateHumanApproval({
+    ...args, approvalVerified: true, approval: { ...base, approver_id: "person-a" }
+  }).reason, "independent_human_approval_required");
+  assert.equal(validateHumanApproval({
+    ...args, approvalVerified: true, target: "other-service"
+  }).reason, "approval_scope_mismatch");
+  assert.equal(validateHumanApproval({
+    ...args, approvalVerified: true, approval: { ...base, expires_at: 1000 }
+  }).reason, "approval_expired_or_invalid");
+  assert.equal(validateHumanApproval({
+    ...args, approvalVerified: true, approval: null
+  }).reason, "approval_missing_or_not_approved");
+  assert.equal(validateHumanApproval({
+    ...args, approvalVerified: true, approval: { ...base, approver_id: " " }
+  }).reason, "independent_human_approval_required");
 });
 
 test("integrations are disabled by default", () => {
   assert.deepEqual(integrationDefaultState(), { status: "disabled", permissions: [] });
 });
 
-test("audit event redacts credentials and omits common personal fields", () => {
+test("audit events retain only allowlisted machine codes and omit identifiers", () => {
   const event = createAuditEvent({
     actorType: "human",
-    actorId: "user-1",
+    actorId: "private-user-id",
     action: "integration.request",
     targetType: "integration",
-    targetId: "provider-x",
+    targetId: "private-provider-id",
     outcome: "denied",
+    approvalId: "private-approval-id",
+    correlationId: "private-correlation-id",
     details: {
-      api_key: "do-not-log",
+      reason_code: "approval_required",
+      resource_class: "integration",
+      api_key: "secret-value",
       email: "person@example.test",
-      safe_reason: "approval required"
+      note: "secret embedded in an innocent-looking free-text field",
+      safe_reason: "approval required",
+      nested: { token: "secret" }
     },
     timestamp: "2026-11-19T11:00:00.000Z"
   });
-  assert.equal(event.details.api_key, "[REDACTED]");
-  assert.equal(event.details.email, "[OMITTED]");
-  assert.equal(event.details.safe_reason, "approval required");
+  assert.deepEqual(event.details, {
+    reason_code: "approval_required",
+    resource_class: "integration"
+  });
+  assert.equal("actor_id" in event, false);
+  assert.equal("target_id" in event, false);
+  assert.equal("approval_id" in event, false);
+  assert.equal("correlation_id" in event, false);
   assert.throws(() => createAuditEvent({}), TypeError);
+});
+
+test("audit detail values must be short machine-readable codes", () => {
+  const event = createAuditEvent({
+    actorType: "service",
+    action: "grid.read",
+    targetType: "grid",
+    outcome: "allowed",
+    details: {
+      reason_code: "valid_code-1",
+      result_code: "email person@example.test",
+      policy_version: "v1"
+    }
+  });
+  assert.deepEqual(event.details, {
+    reason_code: "valid_code-1",
+    policy_version: "v1"
+  });
 });
 
 test("metrics require explicit provenance labels", () => {
