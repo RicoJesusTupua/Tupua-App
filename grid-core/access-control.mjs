@@ -31,14 +31,15 @@ const ROLE_PERMISSIONS = Object.freeze({
   ])
 });
 
-const HIGH_IMPACT_ACTIONS = new Set([
-  "production.deploy",
-  "integration.enable",
-  "integration.permission_change",
-  "credential.rotate",
-  "data.export",
-  "data.delete",
-  "governance.change"
+/**
+ * Only these explicitly recognized low-impact actions skip the approval
+ * requirement. High-impact and unknown actions require approval.
+ * This is not an action allowlist: callers must separately authorize actions.
+ */
+const NO_APPROVAL_ACTIONS = new Set([
+  "grid.status.refresh",
+  "grid.tasks.read",
+  "grid.tasks.create"
 ]);
 
 export function permissionsForRole(role) {
@@ -55,17 +56,30 @@ export function authorize(actor, permission) {
 }
 
 export function requiresHumanApproval(action) {
-  return HIGH_IMPACT_ACTIONS.has(action);
+  return typeof action !== "string" || !NO_APPROVAL_ACTIONS.has(action);
 }
 
 /**
- * Approval must be explicit, approved, scoped to the exact action and target,
- * unexpired, and made by a different human than the requester.
+ * approvalVerified must be set only by trusted server code after it has
+ * authenticated the approver, checked their authority, and loaded the
+ * approval record from a trusted store. Never derive it from client input.
  */
-export function validateHumanApproval({ requester, approval, action, target, now = Date.now() }) {
-  if (!requiresHumanApproval(action)) return { allowed: true, reason: "approval_not_required" };
+export function validateHumanApproval({
+  requester,
+  approval,
+  action,
+  target,
+  approvalVerified = false,
+  now = Date.now()
+}) {
+  if (!requiresHumanApproval(action)) {
+    return { allowed: true, reason: "approval_not_required" };
+  }
   if (!requester || typeof requester.id !== "string" || requester.id.trim() === "") {
     return { allowed: false, reason: "invalid_requester" };
+  }
+  if (approvalVerified !== true) {
+    return { allowed: false, reason: "approval_not_verified_by_trusted_service" };
   }
   if (!approval || approval.status !== "approved") {
     return { allowed: false, reason: "approval_missing_or_not_approved" };
@@ -73,7 +87,9 @@ export function validateHumanApproval({ requester, approval, action, target, now
   if (approval.action !== action || approval.target !== target) {
     return { allowed: false, reason: "approval_scope_mismatch" };
   }
-  if (typeof approval.approver_id !== "string" || approval.approver_id === requester.id) {
+  if (typeof approval.approver_id !== "string" ||
+      approval.approver_id.trim() === "" ||
+      approval.approver_id === requester.id) {
     return { allowed: false, reason: "independent_human_approval_required" };
   }
   if (!Number.isFinite(approval.expires_at) || approval.expires_at <= now) {
