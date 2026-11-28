@@ -93,7 +93,7 @@ test("audit events retain only allowlisted machine codes and omit identifiers", 
   assert.equal("target_id" in event, false);
   assert.equal("approval_id" in event, false);
   assert.equal("correlation_id" in event, false);
-  assert.throws(() => createAuditEvent({}), TypeError);
+  assert.throws(() => createAuditEvent({}), TypeError);\n  assert.throws(() => createAuditEvent({ actorType: "human with private details", action: "read", targetType: "grid", outcome: "allowed" }), TypeError);
 });
 
 test("audit detail values must be short machine-readable codes", () => {
