@@ -89,7 +89,7 @@ export function validateHumanApproval({
   }
   if (typeof approval.approver_id !== "string" ||
       approval.approver_id.trim() === "" ||
-      approval.approver_id === requester.id) {
+      approval.approver_id.trim() === requester.id.trim()) {
     return { allowed: false, reason: "independent_human_approval_required" };
   }
   if (!Number.isFinite(approval.expires_at) || approval.expires_at <= now) {
