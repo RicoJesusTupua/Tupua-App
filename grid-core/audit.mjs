@@ -36,7 +36,7 @@ export function createAuditEvent({
   if (codeFields.some((value) => !isCode(value))) {
     throw new TypeError("Audit event contains a missing or invalid machine-code field");
   }
-  if (typeof timestamp !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
+  if (typeof timestamp !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
     throw new TypeError("Audit timestamp must be a valid UTC ISO timestamp");
   }
 
