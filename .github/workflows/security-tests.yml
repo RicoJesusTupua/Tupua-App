@@ -1,0 +1,37 @@
+name: Tupua security foundation tests
+
+on:
+  push:
+    branches:
+      - feat/tupua-eternal-grid-security-dev
+  pull_request:
+    paths:
+      - "functions/**"
+      - "base44-client/**"
+      - "server/test/**"
+      - "SECURITY.md"
+      - ".github/workflows/security-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tupua-security-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assistant-security-tests:
+    name: Assistant authorization and request-boundary tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run offline security tests
+        run: node --test server/test/base44-function.test.mjs
