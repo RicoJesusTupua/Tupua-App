@@ -146,5 +146,42 @@
       "minimum": 1,
       "default": 1
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verification_status": { "const": "verified_within_scope" }
+        },
+        "required": ["verification_status"]
+      },
+      "then": {
+        "required": ["review"],
+        "properties": {
+          "review": {
+            "required": ["reviewer_role", "reviewed_at"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": { "source_type": { "const": "email_provider" } },
+            "required": ["source_type"]
+          }
+        },
+        "required": ["source"]
+      },
+      "then": {
+        "required": ["consent_basis"],
+        "properties": {
+          "consent_basis": {
+            "enum": ["user_provided", "explicit_consent", "public_source", "other_documented_basis", "not_applicable"]
+          }
+        }
+      }
+    }
+  ]
 }
