@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tupua.example/schemas/evidence-record.schema.json",
+  "title": "Tupua Evidence Record",
+  "description": "Development schema for provenance-aware Codex records. Example identifier domain is reserved and does not imply a deployed endpoint.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "record_type",
+    "source",
+    "created_at",
+    "imported_at",
+    "classification",
+    "verification_status",
+    "privacy_class",
+    "content"
+  ],
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "record_type": {
+      "type": "string",
+      "enum": ["testimony", "email", "document", "observation", "research_note", "system_event", "proposal"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_type", "source_label"],
+      "properties": {
+        "source_type": {
+          "type": "string",
+          "enum": ["user_entry", "email_provider", "file_upload", "github", "web", "system"]
+        },
+        "source_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source_record_id": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "source_uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "imported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "author_attribution": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "classification": {
+      "type": "string",
+      "enum": ["experience", "observation", "interpretation", "verified_fact", "unresolved_inquiry", "proposal", "system_event"]
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": ["unreviewed", "corroborated", "disputed", "verified_within_scope", "unable_to_verify"]
+    },
+    "privacy_class": {
+      "type": "string",
+      "enum": ["public", "internal", "confidential", "highly_sensitive"]
+    },
+    "consent_basis": {
+      "type": "string",
+      "enum": ["user_provided", "explicit_consent", "public_source", "other_documented_basis", "not_applicable", "unknown"]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["representation"],
+      "properties": {
+        "representation": {
+          "type": "string",
+          "enum": ["inline_text", "protected_pointer", "redacted_excerpt"]
+        },
+        "text": {
+          "type": "string"
+        },
+        "protected_pointer": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "redaction_note": {
+          "type": "string",
+          "maxLength": 1024
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "representation": { "const": "inline_text" } } },
+          "then": { "required": ["text"] }
+        },
+        {
+          "if": { "properties": { "representation": { "const": "protected_pointer" } } },
+          "then": { "required": ["protected_pointer"] }
+        },
+        {
+          "if": { "properties": { "representation": { "const": "redacted_excerpt" } } },
+          "then": { "required": ["text", "redaction_note"] }
+        }
+      ]
+    },
+    "derived_from": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewer_role": {
+          "type": "string",
+          "enum": ["operator", "authorized", "architect", "independent_reviewer"]
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    }
+  }
+}
