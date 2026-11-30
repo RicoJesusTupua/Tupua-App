@@ -74,9 +74,16 @@ test("rejects duplicate lineage IDs and malformed hashes", () => {
   assert.ok(result.errors.some(error => error.includes("content_sha256")));
 });
 
-test("does not confuse structural validation with proof of authenticity", () => {
+test("verified status requires a dated human review record", () => {
   const record = validRecord();
   record.verification_status = "verified_within_scope";
+  assert.equal(validateEvidenceRecord(record).valid, false);
+  record.review = { reviewer_role: "independent_reviewer", reviewed_at: "2026-11-30T12:30:00Z" };
   assert.equal(validateEvidenceRecord(record).valid, true);
-  // The validator accepts a declared status; external review must establish whether it is justified.
+});
+
+test("email-provider imports require a documented consent or processing basis", () => {
+  const record = validRecord();
+  record.consent_basis = "unknown";
+  assert.ok(validateEvidenceRecord(record).errors.some(error => error.includes("documented basis")));
 });
