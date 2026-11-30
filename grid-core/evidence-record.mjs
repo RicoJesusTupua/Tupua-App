@@ -86,6 +86,10 @@ export function validateEvidenceRecord(record) {
   if (record.consent_basis !== undefined && !ENUMS.consent_basis.has(record.consent_basis)) {
     errors.push("record.consent_basis: unsupported value");
   }
+  if (record.source?.source_type === "email_provider" &&
+      (!record.consent_basis || record.consent_basis === "unknown")) {
+    errors.push("record.consent_basis: a documented basis is required for email-provider imports");
+  }
 
   if (!isObject(record.content)) {
     errors.push("record.content: must be an object");
@@ -138,7 +142,12 @@ export function validateEvidenceRecord(record) {
     }
   }
 
-  if (record.revision !== undefined && (!Number.isInteger(record.revision) || record.revision < 1)) {
+  if (record.verification_status === "verified_within_scope" &&
+      (!isObject(record.review) || !ENUMS.reviewer_role.has(record.review.reviewer_role) || !isDateTime(record.review.reviewed_at))) {
+    errors.push("record.review: verified records require a reviewer role and reviewed_at timestamp");
+  }
+
+  if (record.revision !== undefined && (!Number.isInteger(record.revision) || record.revision < 1))
     errors.push("record.revision: must be a positive integer");
   }
 
