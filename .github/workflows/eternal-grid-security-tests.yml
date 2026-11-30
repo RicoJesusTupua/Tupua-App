@@ -7,10 +7,12 @@ on:
       - "codex/next-framework-2026-11-30"
     paths:
       - "grid-core/**"
+      - "pixel-led/**"
       - ".github/workflows/eternal-grid-security-tests.yml"
   pull_request:
     paths:
       - "grid-core/**"
+      - "pixel-led/**"
       - ".github/workflows/eternal-grid-security-tests.yml"
 
 permissions:
