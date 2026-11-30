@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feat/tupua-eternal-grid-security-dev"
+      - "codex/next-framework-2026-11-30"
     paths:
       - "grid-core/**"
       - ".github/workflows/eternal-grid-security-tests.yml"
