@@ -147,7 +147,7 @@ export function validateEvidenceRecord(record) {
     errors.push("record.review: verified records require a reviewer role and reviewed_at timestamp");
   }
 
-  if (record.revision !== undefined && (!Number.isInteger(record.revision) || record.revision < 1))
+  if (record.revision !== undefined && (!Number.isInteger(record.revision) || record.revision < 1)) {
     errors.push("record.revision: must be a positive integer");
   }
 
