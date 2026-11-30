@@ -29,4 +29,4 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Run policy tests
-        run: node --test grid-core/*.test.mjs
+        run: node --test grid-core/*.test.mjs pixel-led/*.test.mjs
